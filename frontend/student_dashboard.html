@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - IntelliPath</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0F172A;
+            color: #E2E8F0;
+        }
+        .gradient-text {
+            background: linear-gradient(90deg, #38BDF8, #A78BFA);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.5);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(51, 65, 85, 0.5);
+        }
+        .sidebar-link {
+            transition: all 0.2s ease-in-out;
+        }
+        .sidebar-link.active, .sidebar-link:hover {
+            background-color: rgba(56, 189, 248, 0.1);
+            color: #38BDF8;
+            border-right: 3px solid #38BDF8;
+        }
+        .sidebar-link svg {
+            color: #94A3B8;
+        }
+        .sidebar-link.active svg, .sidebar-link:hover svg {
+            color: #38BDF8;
+        }
+        .study-tab.active, .records-tab.active, .well-being-tab.active, .career-tab.active, .timetable-tab.active, .notes-tab.active {
+            border-color: #38BDF8;
+            color: #38BDF8;
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px;}
+        ::-webkit-scrollbar-track { background: #1E293B; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px;}
+        ::-webkit-scrollbar-thumb:hover { background: #64748B; }
+        
+        input:disabled, textarea:disabled, select:disabled {
+            background-color: #1e293b;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        
+        .message-bubble {
+            word-break: break-word;
+            overflow-wrap: break-word; /* Added for better long-word handling */
+        }
+
+        .mood-slider-container {
+            position: relative;
+            height: 1.5rem;
+        }
+        .mood-slider {
+            width: 100%;
+            height: 100%;
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        .mood-slider::-webkit-slider-runnable-track {
+            background: #334155;
+            height: 4px;
+            border-radius: 2px;
+        }
+        .mood-slider::-moz-range-track {
+            background: #334155;
+            height: 4px;
+            border-radius: 2px;
+        }
+        .mood-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -8px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #64748B;
+            transition: background 0.3s;
+        }
+        .mood-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #64748B;
+            transition: background 0.3s;
+        }
+        .emoji-markers {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+        .emoji-markers span {
+            font-size: 1.5rem;
+            transform: translateY(-50%);
+        }
+
+        .timer-display {
+            font-family: monospace;
+            font-size: 3rem;
+            letter-spacing: 0.1em;
+        }
+
+        .timetable-scroll-container {
+            display: flex;
+            overflow-x: auto;
+            padding-bottom: 1rem;
+            scroll-snap-type: x mandatory;
+        }
+        .day-column {
+            flex: 0 0 260px;
+            scroll-snap-align: start;
+        }
+        .time-slot-content {
+            min-height: 40px;
+            outline: none;
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+        }
+        .time-slot-content:focus {
+            background-color: rgba(56, 189, 248, 0.1);
+            box-shadow: inset 0 0 0 1px #38BDF8;
+        }
+
+        .academic-overview .chart-card {
+            max-height: 220px;
+            min-height: 160px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 0.75rem;
+        }
+        #grades-chart, #attendance-pie-chart {
+            width: 100% !important;
+            height: 160px !important;
+            max-height: 180px;
+            display: block;
+        }
+        .academic-overview .chart-card h4 {
+            margin-bottom: 0.5rem;
+        }
+
+        @media (min-width: 1024px) {
+            .academic-overview .chart-card {
+                max-height: 220px;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+<div class="flex h-screen bg-slate-900">
+    <aside class="w-64 flex-shrink-0 border-r border-slate-800 flex flex-col">
+        <div class="h-20 flex items-center justify-center border-b border-slate-800">
+            <a href="index.html" class="text-2xl font-bold gradient-text">IntelliPath</a>
+        </div>
+        <nav class="flex-1 py-6 space-y-2">
+            <a href="#dashboard" id="nav-dashboard" class="sidebar-link active flex items-center px-6 py-3 text-slate-300">
+                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M3 6h18M3 18h18" /></svg>
+                Dashboard
+            </a>
+            <a href="#study-assistant" id="nav-study-assistant" class="sidebar-link flex items-center px-6 py-3 text-slate-300">
+                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                Study Assistant
+            </a>
+            <a href="#notes-lectures" id="nav-notes-lectures" class="sidebar-link flex items-center px-6 py-3 text-slate-300">
+                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+                Notes & Lectures
+            </a>
+            <a href="#timetable" id="nav-timetable" class="sidebar-link flex items-center px-6 py-3 text-slate-300">
+                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                Timetable
+            </a>
+            <a href="#academic-details" id="nav-academic-details" class="sidebar-link flex items-center px-6 py-3 text-slate-300">
+                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                Academic Details
+            </a>
+             <a href="#well-being" id="nav-well-being" class="sidebar-link flex items-center px-6 py-3 text-slate-300">
+                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                Well-being
+            </a>
+            <a href="#career-guidance" id="nav-career-guidance" class="sidebar-link flex items-center px-6 py-3 text-slate-300">
+                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                Career Guidance
+            </a>
+             <a href="#profile" id="nav-profile" class="sidebar-link flex items-center px-6 py-3 text-slate-300">
+                <svg class="w-6 h-6 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                Profile Settings
+            </a>
+        </nav>
+    </aside>
+
+    <div class="flex-1 flex flex-col overflow-hidden">
+        <header class="h-20 bg-slate-900/70 backdrop-blur-lg border-b border-slate-800 flex items-center justify-between px-8">
+            <h1 id="page-title" class="text-2xl font-semibold text-white">Dashboard</h1>
+            <div class="flex items-center space-x-4">
+                <p id="header-welcome-text" class="text-slate-300">Welcome!</p>
+                <img id="header-avatar" class="w-10 h-10 rounded-full" src="https://placehold.co/100x100/A78BFA/FFFFFF?text=S" alt="User Avatar">
+            </div>
+        </header>
+        
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-900 p-8">
+            
+            <div id="dashboard-view" class="space-y-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="glass-card p-6 rounded-xl"><h3 class="text-slate-400">Quizzes Generated</h3><p class="text-3xl font-bold text-white mt-1" id="quizzes-generated">0</p></div>
+                    <div class="glass-card p-6 rounded-xl"><h3 class="text-slate-400">Topics Covered</h3><p class="text-3xl font-bold text-white mt-1" id="topics-covered">0</p></div>
+                    <div class="glass-card p-6 rounded-xl"><h3 class="text-slate-400">Attendance</h3><p id="attendance-stat" class="text-3xl font-bold text-sky-400 mt-1">0%</p></div>
+                    <div class="glass-card p-6 rounded-xl"><h3 class="text-slate-400">Career Paths Explored</h3><p class="text-3xl font-bold text-violet-400 mt-1" id="career-paths-explored">0</p></div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass-card p-6 rounded-xl">
+                        <h3 class="text-xl font-semibold text-white mb-4">Recent Activity</h3>
+                        <ul class="space-y-4" id="recent-activity-list">
+                            <li class="text-slate-400 text-center">No recent activity.</li>
+                        </ul>
+                    </div>
+                     <div class="glass-card p-6 rounded-xl">
+                        <h3 class="text-xl font-semibold text-white mb-4">Academic Overview</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 h-full academic-overview">
+                            <div class="p-4 bg-slate-800 rounded-lg flex flex-col justify-center items-center chart-card">
+                                <h4 class="text-lg font-medium text-slate-300 mb-2">Subject Grades</h4>
+                                <canvas id="grades-chart" class="max-h-64"></canvas>
+                            </div>
+                            <div class="p-4 bg-slate-800 rounded-lg flex flex-col justify-center items-center chart-card">
+                                <h4 class="text-lg font-medium text-slate-300 mb-2">Attendance</h4>
+                                <canvas id="attendance-pie-chart" class="max-h-64"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="study-assistant-view" class="hidden">
+                 <div class="glass-card p-8 rounded-xl">
+                    <h3 class="text-xl font-semibold text-white mb-4">Smart Study Assistant</h3>
+                    <div class="mb-6 border-b border-slate-700">
+                        <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                            <a href="#" id="questions-tab" class="study-tab active whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Question Generator</a>
+                            <a href="#" id="summarizer-tab" class="study-tab border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-400 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Summarizer</a>
+                            <a href="#" id="notes-tab" class="study-tab border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-400 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Notes Creator</a>
+                            <a href="#" id="chatbot-tab" class="study-tab border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-400 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">AI Chatbot</a>
+                        </nav>
+                    </div>
+
+                    <div id="study-tool-content" class="space-y-6">
+                        <div class="p-6 rounded-lg bg-slate-800/50 border-2 border-dashed border-slate-600 hover:bg-slate-800/80 hover:border-sky-500 transition-colors">
+                            <label for="study-file-upload" class="cursor-pointer w-full flex flex-col items-center justify-center">
+                                <svg class="w-10 h-10 mb-3 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                                <span class="text-sky-400 font-semibold">Click to upload a document, video, or audio file</span>
+                                <input type="file" id="study-file-upload" class="hidden" accept=".pdf,.txt,audio/*,video/*">
+                                <span id="study-file-name" class="mt-2 text-sm text-slate-400"></span>
+                            </label>
+                        </div>
+                        
+                        <textarea id="study-input-text" rows="10" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500 focus:outline-none text-slate-300" placeholder="Or, paste your text, notes, or article here..."></textarea>
+
+                        <button id="generate-btn" class="w-full mt-4 bg-sky-500 text-white font-semibold py-3 rounded-lg hover:bg-sky-600 transition-colors duration-300">Generate</button>
+
+                        <div id="study-output-container" class="mt-8 hidden">
+                            <div class="flex justify-between items-center mb-4">
+                                <h4 class="font-semibold text-white text-lg">AI-Generated Output:</h4>
+                                <button id="download-study-output-btn" class="bg-violet-500 text-white font-semibold px-4 py-2 rounded-lg hover:bg-violet-600 transition-colors text-sm hidden">Download</button>
+                            </div>
+                            <div id="study-output" class="p-6 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 min-h-[200px] whitespace-pre-wrap"></div>
+                        </div>
+                        
+                        <div id="chatbot-section" class="hidden">
+                             <div class="h-96 overflow-y-auto p-4 rounded-lg bg-slate-800/50 border border-slate-700 space-y-4" id="chatbot-messages">
+                                 <div class="flex justify-start">
+                                     <div class="bg-sky-500/20 text-sky-300 p-3 rounded-lg max-w-xs message-bubble">
+                                         Hello! I'm your study assistant. Ask me anything about your notes.
+                                     </div>
+                                 </div>
+                             </div>
+                            <div class="flex mt-4">
+                                <input type="text" id="chatbot-input" class="flex-1 p-3 rounded-l-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500 focus:outline-none text-slate-300" placeholder="Ask a question...">
+                                <button id="chatbot-send-btn" class="bg-sky-500 text-white font-semibold px-6 py-3 rounded-r-lg hover:bg-sky-600 transition-colors">Send</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="notes-lectures-view" class="hidden">
+                <div class="glass-card p-8 rounded-xl">
+                    <h3 class="text-xl font-semibold text-white mb-4">My Notes & Lectures</h3>
+                    <p class="text-slate-400 mb-6">Manage all your generated notes, summaries, and uploaded files in one place.</p>
+                    <div class="p-6 mb-6 rounded-lg bg-slate-800/50 border-2 border-dashed border-slate-600 hover:bg-slate-800/80 hover:border-sky-500 transition-colors">
+                        <label for="notes-file-upload" class="cursor-pointer w-full flex flex-col items-center justify-center">
+                            <svg class="w-10 h-10 mb-3 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                            <span class="text-sky-400 font-semibold">Click to upload a document</span>
+                            <input type="file" id="notes-file-upload" class="hidden" accept=".pdf,.txt,video/*,audio/*">
+                            <span id="notes-file-name" class="mt-2 text-sm text-slate-400"></span>
+                        </label>
+                    </div>
+                    <div id="notes-list" class="space-y-4">
+                        <p class="text-slate-400 text-center">No notes or lectures uploaded yet.</p>
+                        </div>
+                </div>
+            </div>
+
+            <div id="timetable-view" class="hidden">
+                 <div class="glass-card p-8 rounded-xl">
+                    <h3 class="text-xl font-semibold text-white mb-4">Timetable Scheduler</h3>
+                    <div class="mb-6 border-b border-slate-700">
+                        <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                            <a href="#" id="manual-tab" class="timetable-tab active whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Manual Scheduler</a>
+                            <a href="#" id="ai-timetable-tab" class="timetable-tab border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-400 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">AI Generator</a>
+                        </nav>
+                    </div>
+                    
+                    <div id="manual-timetable-section">
+                        <div class="timetable-scroll-container" id="timetable-grid"></div>
+                        <div class="flex space-x-4 mt-6">
+                            <button id="save-timetable-btn" class="flex-1 bg-sky-600 text-white font-semibold py-2 rounded-lg hover:bg-sky-700 transition">Save Timetable</button>
+                            <button id="download-timetable-btn" class="flex-1 bg-violet-600 text-white font-semibold py-2 rounded-lg hover:bg-violet-700 transition">Download</button>
+                            <button id="clear-timetable-btn" class="flex-1 bg-slate-700 text-white font-semibold py-2 rounded-lg hover:bg-slate-600 transition">Clear Timetable</button>
+                        </div>
+                    </div>
+                    
+                    <div id="ai-timetable-section" class="hidden">
+                        <textarea id="timetable-prompt" rows="3" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500 focus:outline-none text-slate-300" placeholder="e.g., 'Create a study schedule for me. I have Physics class on Mon & Wed 10-11am. I want to study for 2 hours daily and relax on weekends.'"></textarea>
+                        <button id="generate-timetable-btn" class="w-full mt-4 bg-sky-500 text-white font-semibold py-2 rounded-lg hover:bg-sky-600 transition-colors">Generate with AI</button>
+                    </div>
+
+                </div>
+            </div>
+
+            <div id="academic-details-view" class="hidden">
+                <div class="glass-card p-8 rounded-xl max-w-3xl mx-auto">
+                    <h3 class="text-xl font-semibold text-white mb-6">Academic Details</h3>
+                    <form id="academic-details-form" class="space-y-6">
+                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label for="college-name" class="block mb-2 text-sm font-medium text-slate-300">College Name</label>
+                                <input type="text" id="college-name" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700" placeholder="GNIOT" disabled>
+                            </div>
+                            <div>
+                                <label for="major-name" class="block mb-2 text-sm font-medium text-slate-300">Major/Course</label>
+                                <input type="text" id="major-name" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700" placeholder="e.g., B.Tech in CSE" disabled>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label for="graduation-year" class="block mb-2 text-sm font-medium text-slate-300">Graduation Year</label>
+                                <input type="number" id="graduation-year" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700" placeholder="e.g., 2026" disabled>
+                            </div>
+                            <div>
+                                <label for="subjects-input" class="block mb-2 text-sm font-medium text-slate-300">Subjects (comma-separated)</label>
+                                <input type="text" id="subjects-input" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700" placeholder="e.g., Physics, Hindi, Maths" disabled>
+                            </div>
+                        </div>
+                        <div class="pt-4 flex items-center space-x-4">
+                            <button type="button" id="edit-academic-details-btn" class="bg-slate-600 text-white font-semibold px-6 py-3 rounded-lg hover:bg-slate-500 transition">Edit Details</button>
+                            <button type="button" id="save-academic-details-btn" class="hidden bg-sky-500 text-white font-semibold px-6 py-3 rounded-lg hover:bg-sky-600 transition">Save Changes</button>
+                        </div>
+                    </form>
+
+                    <hr class="my-8 border-slate-700">
+                    <div class="mb-6 border-b border-slate-700">
+                        <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                            <a href="#" id="grades-tab" class="records-tab active whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Grades</a>
+                            <a href="#" id="attendance-tab" class="records-tab border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-400 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Attendance</a>
+                        </nav>
+                    </div>
+
+                    <div id="grades-section" class="space-y-4">
+                        <h4 class="text-xl font-semibold text-white mb-4">Subject Grades</h4>
+                        <div class="flex items-center space-x-4">
+                             <select id="new-subject-select" class="flex-1 p-3 rounded-lg bg-slate-900 border border-slate-700 text-slate-300">
+                                 <option value="" disabled selected>Choose Subject</option>
+                             </select>
+                             <input type="text" id="new-test-name" class="flex-1 p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" placeholder="Test/Assignment Name">
+                             <input type="number" id="new-subject-grade" class="w-24 p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" placeholder="Grade">
+                             <button id="add-grade-btn" class="bg-sky-500 text-white font-semibold px-6 py-3 rounded-lg hover:bg-sky-600 transition">Add</button>
+                        </div>
+                        <div id="subjects-list" class="space-y-2">
+                             <p class="text-slate-400 text-center">No subjects added yet.</p>
+                        </div>
+                    </div>
+                    
+                    <div id="attendance-section" class="space-y-4 hidden">
+                         <h4 class="text-xl font-semibold text-white mb-4">Subject Attendance Tracker</h4>
+                        <div class="flex items-center space-x-4 mb-4">
+                            <select id="attendance-subject-select" class="flex-1 p-3 rounded-lg bg-slate-900 border border-slate-700 text-slate-300">
+                                <option value="" disabled selected>Choose Subject</option>
+                            </select>
+                            <input type="date" id="attendance-date" class="p-3 rounded-lg bg-slate-900 border border-slate-700 text-slate-300">
+                            <button id="add-present-btn" class="bg-green-500 text-white font-semibold px-6 py-3 rounded-lg hover:bg-green-600 transition">Present</button>
+                            <button id="add-absent-btn" class="bg-red-500 text-white font-semibold px-6 py-3 rounded-lg hover:bg-red-600 transition">Absent</button>
+                        </div>
+                        <div id="attendance-list" class="space-y-2">
+                             <p class="text-slate-400 text-center">No attendance records yet.</p>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <div id="well-being-view" class="hidden">
+                 <div class="glass-card p-8 rounded-xl">
+                    <h3 class="text-xl font-semibold text-white mb-4">Well-being Check-in</h3>
+                    <p class="text-slate-400 mb-6">Take a moment to reflect on your week. Your answers help the AI provide personalized guidance.</p>
+                    <form id="well-being-form" class="space-y-8">
+                          <div>
+                            <p class="text-sm font-medium text-slate-300">1. How would you rate your overall stress level this week? (1=Low, 10=High)</p>
+                            <input type="range" min="1" max="10" value="5" class="w-full mood-slider mt-2" name="stressLevel" id="q1-wellbeing">
+                           </div>
+                          <div>
+                               <p class="text-sm font-medium text-slate-300">2. How many hours of sleep did you get on average per night?</p>
+                               <input type="number" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" name="sleepHours" id="q2-wellbeing" placeholder="e.g., 7">
+                               </div>
+                          <div>
+                               <p class="text-sm font-medium text-slate-300">3. How would you rate your focus during study sessions? (1=Poor, 10=Excellent)</p>
+                               <input type="range" min="1" max="10" value="5" class="w-full mood-slider mt-2" name="focusLevel" id="q3-wellbeing">
+                               </div>
+                          <div>
+                               <p class="text-sm font-medium text-slate-300">4. On a scale of 1 to 10, how connected have you felt to friends and family?</p>
+                               <input type="range" min="1" max="10" value="5" class="w-full mood-slider mt-2" name="connectionLevel" id="q4-wellbeing">
+                               </div>
+                          <div>
+                               <p class="text-sm font-medium text-slate-300">5. Did you take at least one break or go for a walk each day?</p>
+                               <div class="flex items-center space-x-6 mt-2">
+                                   <label class="flex items-center"><input type="radio" name="breaksDaily" value="yes" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Yes</span></label>
+                                   <label class="flex items-center"><input type="radio" name="breaksDaily" value="no" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">No</span></label>
+                               </div>
+                               </div>
+                          <div>
+                               <p class="text-sm font-medium text-slate-300">6. Did you eat a balanced diet this week?</p>
+                               <div class="flex items-center space-x-6 mt-2">
+                                   <label class="flex items-center"><input type="radio" name="balancedDiet" value="yes" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Yes</span></label>
+                                   <label class="flex items-center"><input type="radio" name="balancedDiet" value="no" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">No</span></label>
+                               </div>
+                               </div>
+                          <div>
+                               <p class="text-sm font-medium text-slate-300">7. How would you describe your energy levels?</p>
+                               <textarea rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" name="energyLevels" id="q7-wellbeing"></textarea>
+                               </div>
+                          <div>
+                               <p class="text-sm font-medium text-slate-300">8. Did you engage in any hobbies or creative activities?</p>
+                               <textarea rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" name="hobbies" id="q8-wellbeing"></textarea>
+                               </div>
+                          <div>
+                               <p class="text-sm font-medium text-slate-300">9. What is one positive thing that happened this week?</p>
+                               <textarea rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" name="positiveThing" id="q9-wellbeing"></textarea>
+                               </div>
+                          <div>
+                               <p class="text-sm font-medium text-slate-300">10. What is one thing you are looking forward to next week?</p>
+                               <textarea rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" name="lookingForward" id="q10-wellbeing"></textarea>
+                               </div>
+                    </form>
+                    <button id="submit-wellbeing-btn" class="w-full mt-4 bg-sky-500 text-white font-semibold py-2 rounded-lg hover:bg-sky-600 transition-colors">Submit Check-in</button>
+                    <div id="wellbeing-output-container" class="mt-8 hidden">
+                        <h4 class="font-semibold text-white text-lg mb-4">AI Well-being Guidance:</h4>
+                        <div id="wellbeing-output" class="p-6 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 min-h-[100px] whitespace-pre-wrap"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="career-guidance-view" class="hidden">
+                 <div class="glass-card p-8 rounded-xl">
+                    <h3 class="text-xl font-semibold text-white mb-4">AI Career Path Guidance</h3>
+                    <p class="text-slate-400 mb-6">Provide detailed information for the most accurate career recommendations.</p>
+                    <form id="career-form" class="space-y-8">
+                        <div>
+                            <h4 class="text-lg font-semibold text-slate-200 border-b border-slate-700 pb-2 mb-4">Academic Profile</h4>
+                            <div class="grid md:grid-cols-2 gap-6">
+                                <div>
+                                    <label for="gpa-input" class="block mb-2 text-sm font-medium text-slate-300">Current GPA / Percentage</label>
+                                    <input type="text" name="gpa" id="gpa-input" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" placeholder="e.g., 8.5 GPA or 85%">
+                                </div>
+                                <div>
+                                    <label for="fav-subjects" class="block mb-2 text-sm font-medium text-slate-300">Favorite Subjects</label>
+                                    <input type="text" name="favSubjects" id="fav-subjects" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" placeholder="e.g., Physics, Computer Science">
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="text-lg font-semibold text-slate-200 border-b border-slate-700 pb-2 mb-4">Skills & Interests</h4>
+                            <div class="grid md:grid-cols-2 gap-6">
+                                <div>
+                                    <label for="skills-input" class="block mb-2 text-sm font-medium text-slate-300">Your Skills (comma-separated)</label>
+                                    <input type="text" name="skills" id="skills-input" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" placeholder="e.g., Python, Public Speaking">
+                                </div>
+                                <div>
+                                    <label for="interests-input" class="block mb-2 text-sm font-medium text-slate-300">Your Interests (comma-separated)</label>
+                                    <input type="text" name="interests" id="interests-input" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500" placeholder="e.g., Technology, Healthcare, Art">
+                                </div>
+                            </div>
+                        </div>
+                          <div>
+                               <h4 class="text-lg font-semibold text-slate-200 border-b border-slate-700 pb-2 mb-4">Career-Defining Questions</h4>
+                               <div class="space-y-4">
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">1. What kind of problems do you feel most passionate about solving?</p>
+                                        <textarea id="q1" name="passionateProblems" rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500"></textarea>
+                                   </div>
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">2. In an ideal world, what would your daily work routine look like?</p>
+                                        <textarea id="q2" name="idealRoutine" rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500"></textarea>
+                                   </div>
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">3. What is more important to you: job stability or the potential for high innovation?</p>
+                                        <div class="flex items-center space-x-6 mt-2">
+                                            <label class="flex items-center"><input type="radio" name="stabilityOrInnovation" value="stability" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Stability</span></label>
+                                            <label class="flex items-center"><input type="radio" name="stabilityOrInnovation" value="innovation" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Innovation</span></label>
+                                        </div>
+                                   </div>
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">4. Do you prefer working with data and numbers, or with people and ideas?</p>
+                                        <div class="flex items-center space-x-6 mt-2">
+                                            <label class="flex items-center"><input type="radio" name="dataOrPeople" value="data" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Data & Numbers</span></label>
+                                            <label class="flex items-center"><input type="radio" name="dataOrPeople" value="people" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">People & Ideas</span></label>
+                                        </div>
+                                   </div>
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">5. In a team project, what role do you naturally take on?</p>
+                                        <textarea id="q5" name="teamRole" rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500"></textarea>
+                                   </div>
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">6. What's a personal achievement you're most proud of that demonstrates a skill or value of yours?</p>
+                                        <textarea id="q6" name="achievement" rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500"></textarea>
+                                   </div>
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">7. How important is it for you to continuously learn new things in your career?</p>
+                                         <div class="flex items-center space-x-6 mt-2">
+                                             <label class="flex items-center"><input type="radio" name="continuousLearning" value="very" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Very Important</span></label>
+                                             <label class="flex items-center"><input type="radio" name="continuousLearning" value="somewhat" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Somewhat Important</span></label>
+                                              <label class="flex items-center"><input type="radio" name="continuousLearning" value="not" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Not Important</span></label>
+                                             </div>
+                                   </div>
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">8. How do you handle pressure and deadlines?</p>
+                                        <textarea id="q8" name="pressureHandling" rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500"></textarea>
+                                   </div>
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">9. Which of these environments appeals to you most?</p>
+                                        <div class="flex items-center space-x-6 mt-2">
+                                            <label class="flex items-center"><input type="radio" name="workEnvironment" value="tech-startup" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Tech Startup</span></label>
+                                            <label class="flex items-center"><input type="radio" name="workEnvironment" value="large-corp" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Large Corporation</span></label>
+                                             <label class="flex items-center"><input type="radio" name="workEnvironment" value="non-profit" class="h-4 w-4 bg-slate-700 border-slate-600 text-violet-500 focus:ring-violet-500"> <span class="ml-2 text-sm">Non-profit/NGO</span></label>
+                                             </div>
+                                   </div>
+                                   <div>
+                                        <p class="block mb-2 text-sm font-medium text-slate-300">10. What kind of impact do you want to have on the world?</p>
+                                        <textarea id="q10" name="worldImpact" rows="2" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-sky-500"></textarea>
+                                   </div>
+                               </div>
+                          </div>
+                    </form>
+                    <button id="generate-career-paths" class="w-full mt-8 bg-violet-500 text-white font-semibold py-3 rounded-lg hover:bg-violet-600 transition-colors duration-300">Generate My Career Paths</button>
+                    <div id="career-output-container" class="mt-8 hidden">
+                        <h4 class="font-semibold text-white text-lg mb-4">Top Career Recommendations for You:</h4>
+                        <div id="career-output" class="space-y-4"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="profile-view" class="hidden">
+                <div class="glass-card p-8 rounded-xl max-w-3xl mx-auto">
+                    <h3 class="text-xl font-semibold text-white mb-6">Profile Settings</h3>
+                    <form id="profile-form" class="space-y-6">
+                        <div class="flex items-center space-x-6">
+                            <img id="profile-settings-avatar" class="w-24 h-24 rounded-full" src="https://placehold.co/150x150/A78BFA/FFFFFF?text=S" alt="Student Avatar">
+                            <div>
+                                <input type="file" id="pfp-upload" class="hidden" accept="image/*" disabled>
+                                <label id="pfp-upload-label" for="pfp-upload" class="cursor-not-allowed bg-slate-700/50 text-slate-400 font-semibold px-4 py-2 rounded-lg">Change Picture</label>
+                                <p class="text-xs text-slate-500 mt-2">JPG, PNG, or GIF. 1MB max.</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label for="full-name" class="block mb-2 text-sm font-medium text-slate-300">Full Name</label>
+                                <input type="text" id="full-name" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700" disabled>
+                            </div>
+                            <div>
+                                <label for="grade-level" class="block mb-2 text-sm font-medium text-slate-300">Grade / Year</label>
+                                <input type="text" id="grade-level" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700" disabled>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div>
+                                <label for="age-input" class="block mb-2 text-sm font-medium text-slate-300">Age</label>
+                                <input type="number" id="age-input" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-violet-500" disabled>
+                            </div>
+                            <div>
+                                <label for="location-input" class="block mb-2 text-sm font-medium text-slate-300">City/Location</label>
+                                <input type="text" id="location-input" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-violet-500" disabled>
+                            </div>
+                            <div>
+                                <label for="education-input" class="block mb-2 text-sm font-medium text-slate-300">Highest Education</label>
+                                <input type="text" id="education-input" class="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 focus:ring-2 focus:ring-violet-500" disabled>
+                            </div>
+                        </div>
+                        <div class="pt-4 flex items-center space-x-4">
+                            <button id="edit-profile-btn" type="button" class="bg-slate-600 text-white font-semibold px-6 py-3 rounded-lg hover:bg-slate-500 transition">Edit Profile</button>
+                            <button id="save-profile-btn" type="button" class="hidden bg-sky-500 text-white font-semibold px-6 py-3 rounded-lg hover:bg-sky-600 transition">Save Changes</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+        </main>
+    </div>
+</div>
+
+<script>
+    // --- Global State and Data
+    const backendUrl = 'http://localhost:5000'; // Centralized backend URL
+    let userProfile = JSON.parse(localStorage.getItem('studentProfile')) || { quizzesGenerated: 0, topicsCovered: 0, careerPathsExplored: 0, recentActivity: [] };
+    let studentNotes = JSON.parse(localStorage.getItem('studentNotes')) || [];
+    let studentSubjects = []; // This will now be populated from the backend
+    let studentWellbeing = JSON.parse(localStorage.getItem('studentWellbeing')) || {};
+    let studentTimetable = JSON.parse(localStorage.getItem('studentTimetable')) || {};
+    let isEditingProfile = false;
+    let isEditingAcademic = false;
+
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const timeSlots = ['9-10 AM', '10-11 AM', '11-12 PM', '12-1 PM', '1-2 PM', '2-3 PM', '3-4 PM', '4-5 PM', '5-6 PM'];
+
+    const getAttendancePercentage = () => {
+        if (studentSubjects.length === 0) return 0;
+        const subjectsWithAttendance = studentSubjects.filter(s => s.attendance > 0);
+        if (subjectsWithAttendance.length === 0) return 0;
+        const totalAttendance = subjectsWithAttendance.reduce((sum, subject) => sum + (subject.attendance || 0), 0);
+        return (totalAttendance / subjectsWithAttendance.length).toFixed(0);
+    };
+
+    const getAverageGrade = (subject) => {
+        if (!subject.grades || subject.grades.length === 0) return '--';
+        const total = subject.grades.reduce((sum, g) => sum + g.grade, 0);
+        return (total / subject.grades.length).toFixed(0);
+    };
+
+    // --- DOM Element References
+    const navLinks = {
+        'nav-dashboard': { view: 'dashboard-view', title: 'Dashboard' },
+        'nav-study-assistant': { view: 'study-assistant-view', title: 'Smart Study Assistant' },
+        'nav-notes-lectures': { view: 'notes-lectures-view', title: 'Notes & Lectures' },
+        'nav-timetable': { view: 'timetable-view', title: 'Timetable' },
+        'nav-academic-details': { view: 'academic-details-view', title: 'Academic Details' },
+        'nav-well-being': { view: 'well-being-view', title: 'Well-being' },
+        'nav-career-guidance': { view: 'career-guidance-view', title: 'AI Career Guidance' },
+        'nav-profile': { view: 'profile-view', title: 'Profile Settings' }
+    };
+    const pageTitle = document.getElementById('page-title');
+    const attendanceStat = document.getElementById('attendance-stat');
+    const quizzesGenerated = document.getElementById('quizzes-generated');
+    const topicsCovered = document.getElementById('topics-covered');
+    const careerPathsExplored = document.getElementById('career-paths-explored');
+    const recentActivityList = document.getElementById('recent-activity-list');
+    const headerWelcomeText = document.getElementById('header-welcome-text');
+    const headerAvatar = document.getElementById('header-avatar');
+
+    // --- Core Navigation and State Management
+    document.addEventListener('DOMContentLoaded', () => {
+        const token = localStorage.getItem('token');
+        if (!token) {
+            window.location.href = 'login.html';
+            return;
+        }
+
+        if (localStorage.getItem('isLoggedIn') !== 'true' || localStorage.getItem('userRole') !== 'student') {
+            window.location.href = 'login.html';
+        }
+
+        fetchAcademicDetails();
+        loadProfileData(); // This now fetches from the backend
+        updateDashboardData();
+        renderNotes();
+        createTimetableGrid();
+        loadTimetable();
+    });
+
+    Object.keys(navLinks).forEach(linkId => {
+        document.getElementById(linkId).addEventListener('click', (e) => {
+            e.preventDefault();
+            document.querySelectorAll('.sidebar-link').forEach(link => link.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+            Object.values(navLinks).forEach(item => document.getElementById(item.view).classList.add('hidden'));
+            document.getElementById(navLinks[linkId].view).classList.remove('hidden');
+            pageTitle.textContent = navLinks[linkId].title;
+        });
+    });
+
+    // --- Dashboard
+    const updateDashboardData = () => {
+        const attendance = getAttendancePercentage();
+        attendanceStat.textContent = `${attendance}%`;
+        quizzesGenerated.textContent = userProfile.quizzesGenerated;
+        topicsCovered.textContent = userProfile.topicsCovered;
+        careerPathsExplored.textContent = userProfile.careerPathsExplored;
+        
+        recentActivityList.innerHTML = '';
+        const recentActivities = userProfile.recentActivity || [];
+        if (recentActivities.length === 0) {
+            recentActivityList.innerHTML = '<li class="text-slate-400 text-center">No recent activity.</li>';
+        } else {
+            recentActivities.forEach(activity => {
+                const li = document.createElement('li');
+                li.className = 'flex justify-between items-center p-3 bg-slate-800/50 rounded-lg';
+                li.innerHTML = `<p class="text-slate-300">${activity.text}</p><span class="text-sm text-slate-500">${activity.date}</span>`;
+                recentActivityList.appendChild(li);
+            });
+        }
+        
+        const grades = studentSubjects.map(s => getAverageGrade(s));
+        const subjects = studentSubjects.map(s => s.name);
+        if (grades.length > 0) {
+            updateGradesChart(grades, subjects);
+        } else {
+            document.getElementById('grades-chart').style.display = 'none';
+        }
+
+        const attendanceData = studentSubjects.map(s => s.attendance || 0);
+        const labels = studentSubjects.map(s => s.name);
+        if (attendanceData.some(d => d > 0)) {
+            updateAttendancePieChart(attendanceData, labels);
+        } else {
+            document.getElementById('attendance-pie-chart').style.display = 'none';
+        }
+    };
+
+    const updateGradesChart = (data, labels) => {
+        const gradesCtx = document.getElementById('grades-chart').getContext('2d');
+        if (window.gradesChart instanceof Chart) {
+            window.gradesChart.destroy();
+        }
+        document.getElementById('grades-chart').style.display = 'block';
+        window.gradesChart = new Chart(gradesCtx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Grades',
+                    data: data,
+                    backgroundColor: '#A78BFA',
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 100, grid: { color: '#334155' }, ticks: { color: '#E2E8F0' } },
+                    x: { grid: { color: '#334155' }, ticks: { color: '#E2E8F0' } }
+                },
+                plugins: { legend: { labels: { color: '#E2E8F0' } } }
+            }
+        });
+    };
+
+    const updateAttendancePieChart = (data, labels) => {
+        const attendanceCtx = document.getElementById('attendance-pie-chart').getContext('2d');
+        if (window.attendancePieChart instanceof Chart) {
+            window.attendancePieChart.destroy();
+        }
+        document.getElementById('attendance-pie-chart').style.display = 'block';
+        window.attendancePieChart = new Chart(attendanceCtx, {
+            type: 'pie',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Attendance',
+                    data: data,
+                    backgroundColor: ['#38BDF8', '#A78BFA', '#FBBF24', '#EF4444', '#10B981'],
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#E2E8F0' } } }
+            }
+        });
+    };
+
+    // --- Study Assistant ---
+    const studyTabs = { 'questions-tab': 'questions', 'summarizer-tab': 'summarizer', 'notes-tab': 'notes', 'chatbot-tab': 'chatbot' };
+    const generateBtn = document.getElementById('generate-btn');
+    const studyInputText = document.getElementById('study-input-text');
+    const studyOutputContainer = document.getElementById('study-output-container');
+    const studyOutput = document.getElementById('study-output');
+    const downloadStudyOutputBtn = document.getElementById('download-study-output-btn');
+    const studyFileUpload = document.getElementById('study-file-upload');
+    const studyFileName = document.getElementById('study-file-name');
+    const chatbotInput = document.getElementById('chatbot-input');
+    const chatbotSendBtn = document.getElementById('chatbot-send-btn');
+    const chatbotMessages = document.getElementById('chatbot-messages');
+
+    let activeStudyTab = 'questions-tab';
+
+    // --- BACKEND API INTEGRATION ---
+    async function getAiResponse(endpoint, data) {
+        try {
+            const response = await fetch(`${backendUrl}/api/ai/${endpoint}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data),
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.message || 'Something went wrong with the AI service.');
+            }
+
+            const result = await response.json();
+            return result.output;
+        } catch (error) {
+            console.error('API Error:', error);
+            return `Error: ${error.message}`;
+        }
+    }
+
+    Object.keys(studyTabs).forEach(tabId => {
+        document.getElementById(tabId).addEventListener('click', (e) => {
+            e.preventDefault();
+            activeStudyTab = tabId;
+            document.querySelectorAll('.study-tab').forEach(tab => tab.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+            
+            const isChatbot = activeStudyTab === 'chatbot-tab';
+            document.getElementById('study-tool-content').querySelectorAll('div:not(#chatbot-section), textarea, button:not(#chatbot-send-btn)').forEach(el => {
+                if(!el.closest('#chatbot-section')) el.classList.toggle('hidden', isChatbot);
+            });
+            document.getElementById('chatbot-section').classList.toggle('hidden', !isChatbot);
+            
+            if (!isChatbot) {
+                studyInputText.placeholder = {
+                    'questions-tab': 'Paste text to generate practice questions...',
+                    'summarizer-tab': 'Paste text to get a concise summary...',
+                    'notes-tab': 'Paste text to generate clear, organized notes...',
+                }[activeStudyTab];
+                generateBtn.textContent = `Generate ${activeStudyTab.replace('-tab', '').replace('-', ' ')}`;
+            }
+        });
+    });
+
+    studyFileUpload.addEventListener('change', () => {
+        studyFileName.textContent = studyFileUpload.files[0]?.name || '';
+    });
+    
+    generateBtn.addEventListener('click', async () => {
+        const inputText = studyInputText.value.trim();
+        const file = studyFileUpload.files[0];
+        if (!inputText && !file) {
+            alert('Please provide some input first.');
+            return;
+        }
+        
+        studyOutputContainer.classList.remove('hidden');
+        downloadStudyOutputBtn.classList.add('hidden'); // Hide download button initially
+        studyOutput.innerHTML = '<p>AI is processing your request...</p>';
+        generateBtn.disabled = true;
+        generateBtn.textContent = 'Generating...';
+
+        const endpoint = studyTabs[activeStudyTab];
+        const payload = { text: inputText };
+        
+        const aiResult = await getAiResponse(endpoint, payload);
+        
+        const rawHtml = marked.parse(aiResult);
+        studyOutput.innerHTML = DOMPurify.sanitize(rawHtml);
+        downloadStudyOutputBtn.classList.remove('hidden'); // Show download button
+
+        generateBtn.disabled = false;
+        generateBtn.textContent = `Generate ${activeStudyTab.replace('-tab', '').replace('-', ' ')}`;
+
+        let activityText = '';
+        if (activeStudyTab === 'questions-tab') {
+            activityText = "Quiz generated on new topic";
+            userProfile.quizzesGenerated = (parseInt(userProfile.quizzesGenerated) + 1);
+        } else if (activeStudyTab === 'summarizer-tab') {
+            activityText = "Summary created from notes";
+        } else if (activeStudyTab === 'notes-tab') {
+            activityText = "New notes created";
+            userProfile.topicsCovered = (parseInt(userProfile.topicsCovered) + 1);
+        }
+
+        if (activityText) {
+            userProfile.recentActivity = userProfile.recentActivity || [];
+            userProfile.recentActivity.unshift({ text: activityText, date: 'Just now' });
+            localStorage.setItem('studentProfile', JSON.stringify(userProfile));
+            updateDashboardData();
+        }
+    });
+    
+    downloadStudyOutputBtn.addEventListener('click', () => {
+        const content = studyOutput.innerText;
+        const filename = `${studyTabs[activeStudyTab]}-output.txt`;
+        const blob = new Blob([content], { type: 'text/plain' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    });
+
+    const addMessage = (message, isUser = false) => {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`;
+        const messageBubble = document.createElement('div');
+        messageBubble.className = `p-3 rounded-lg max-w-[80%] message-bubble ${isUser ? 'bg-violet-500/20 text-violet-300' : 'bg-sky-500/20 text-sky-300'}`;
+        
+        if (isUser) {
+            messageBubble.textContent = message;
+        } else {
+            const rawHtml = marked.parse(message);
+            messageBubble.innerHTML = DOMPurify.sanitize(rawHtml);
+        }
+
+        messageDiv.appendChild(messageBubble);
+        chatbotMessages.appendChild(messageDiv);
+        chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+    };
+
+    const handleChatbotSend = async () => {
+        const message = chatbotInput.value.trim();
+        if (message) {
+            addMessage(message, true);
+            chatbotInput.value = '';
+            chatbotInput.disabled = true;
+            chatbotSendBtn.disabled = true;
+
+            const response = await getAiResponse('chatbot', { prompt: message });
+            
+            addMessage(response, false);
+            chatbotInput.disabled = false;
+            chatbotSendBtn.disabled = false;
+            chatbotInput.focus();
+        }
+    };
+
+    chatbotSendBtn.addEventListener('click', handleChatbotSend);
+    chatbotInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            handleChatbotSend();
+        }
+    });
+
+    // --- Notes & Lectures ---
+    const notesFileUpload = document.getElementById('notes-file-upload');
+    const notesFileName = document.getElementById('notes-file-name');
+    const notesList = document.getElementById('notes-list');
+
+    const renderNotes = () => {
+        notesList.innerHTML = '';
+        if (studentNotes.length === 0) {
+            notesList.innerHTML = '<p class="text-slate-400 text-center">No notes or lectures uploaded yet.</p>';
+        } else {
+            studentNotes.forEach((note, index) => {
+                const noteItem = document.createElement('div');
+                noteItem.className = 'flex items-center justify-between p-4 bg-slate-800/50 rounded-lg';
+                noteItem.innerHTML = `
+                    <p class="text-slate-300">${note.name}</p>
+                    <div class="flex space-x-2">
+                        <a href="${note.dataUrl}" download="${note.name}" class="text-sky-400 hover:text-sky-300"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg></a>
+                        <button class="text-red-400 hover:text-red-300 delete-note-btn" data-index="${index}"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-9H8a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2z"></path></svg></button>
+                    </div>
+                `;
+                notesList.appendChild(noteItem);
+            });
+        }
+        document.querySelectorAll('.delete-note-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const index = e.currentTarget.dataset.index;
+                studentNotes.splice(index, 1);
+                localStorage.setItem('studentNotes', JSON.stringify(studentNotes));
+                renderNotes();
+            });
+        });
+    };
+
+    notesFileUpload.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                studentNotes.push({ name: file.name, dataUrl: event.target.result });
+                localStorage.setItem('studentNotes', JSON.stringify(studentNotes));
+                renderNotes();
+                notesFileName.textContent = '';
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    const loadNotes = () => {
+        studentNotes = JSON.parse(localStorage.getItem('studentNotes')) || [];
+        renderNotes();
+    };
+
+    // --- Timetable Logic ---
+    const timetableGrid = document.getElementById('timetable-grid');
+    const saveTimetableBtn = document.getElementById('save-timetable-btn');
+    const clearTimetableBtn = document.getElementById('clear-timetable-btn');
+    const downloadTimetableBtn = document.getElementById('download-timetable-btn');
+    const timetableManualTab = document.getElementById('manual-tab');
+    const timetableAiTab = document.getElementById('ai-timetable-tab');
+    const timetableManualSection = document.getElementById('manual-timetable-section');
+    const timetableAiSection = document.getElementById('ai-timetable-section');
+    const generateTimetableBtn = document.getElementById('generate-timetable-btn');
+
+    const createTimetableGrid = () => {
+        timetableGrid.innerHTML = '';
+        days.forEach(day => {
+            let dayHtml = `<div class="day-column space-y-2 mr-4"><h3 class="text-lg font-semibold text-center text-white p-2 bg-slate-800/50 rounded-lg">${day}</h3>`;
+            timeSlots.forEach(slot => {
+                dayHtml += `<div class="time-slot glass-card p-2 rounded-lg border-l-4 border-slate-700"><div class="text-xs text-slate-400">${slot}</div><div class="time-slot-content" contenteditable="true" data-day="${day.toLowerCase()}" data-time="${slot}"></div></div>`;
+            });
+            dayHtml += `</div>`;
+            timetableGrid.innerHTML += dayHtml;
+        });
+    };
+    const saveTimetable = () => {
+        const schedule = {};
+        document.querySelectorAll('.time-slot-content').forEach(cell => {
+            const day = cell.dataset.day; const time = cell.dataset.time;
+            if (!schedule[day]) schedule[day] = {};
+            schedule[day][time] = cell.innerHTML;
+        });
+        localStorage.setItem('studentTimetable', JSON.stringify(schedule));
+        alert('Timetable saved!');
+    };
+    const loadTimetable = () => {
+        const savedSchedule = JSON.parse(localStorage.getItem('studentTimetable'));
+        if (savedSchedule) {
+            document.querySelectorAll('.time-slot-content').forEach(cell => {
+                const day = cell.dataset.day; const time = cell.dataset.time;
+                if (savedSchedule[day] && savedSchedule[day][time]) {
+                    cell.innerHTML = savedSchedule[day][time];
+                }
+            });
+        }
+    };
+    const clearTimetable = () => {
+        if(confirm('Are you sure you want to clear the entire timetable?')) {
+            document.querySelectorAll('.time-slot-content').forEach(cell => cell.innerHTML = '');
+            localStorage.removeItem('studentTimetable');
+        }
+    };
+    
+    saveTimetableBtn.addEventListener('click', saveTimetable);
+    clearTimetableBtn.addEventListener('click', clearTimetable);
+    downloadTimetableBtn.addEventListener('click', () => {
+        alert('Downloading timetable... (This is a demo feature)');
+    });
+    
+    const populateTimetable = (scheduleData) => {
+        document.querySelectorAll('.time-slot-content').forEach(cell => cell.innerHTML = '');
+        for (const day in scheduleData) {
+            for (const time in scheduleData[day]) {
+                const cell = document.querySelector(`.time-slot-content[data-day="${day.toLowerCase()}"][data-time="${time}"]`);
+                if (cell) {
+                    cell.innerHTML = DOMPurify.sanitize(scheduleData[day][time]);
+                }
+            }
+        }
+    };
+    
+    generateTimetableBtn.addEventListener('click', async () => {
+        const prompt = document.getElementById('timetable-prompt').value;
+        if (!prompt.trim()) { alert('Please enter your requirements for the AI.'); return; }
+        if(confirm('This will clear your current timetable and generate a new one with AI. Proceed?')) {
+            generateTimetableBtn.disabled = true;
+            generateTimetableBtn.textContent = 'Generating...';
+
+            try {
+                const response = await getAiResponse('timetable', { prompt });
+                const scheduleData = JSON.parse(response); 
+                populateTimetable(scheduleData);
+                alert("Timetable generated successfully! Please adjust as needed.");
+                timetableManualTab.click();
+            } catch (error) {
+                console.error('Error generating or parsing timetable:', error);
+                alert('Failed to generate timetable. The AI may have returned an invalid format.');
+            } finally {
+                generateTimetableBtn.disabled = false;
+                generateTimetableBtn.textContent = 'Generate with AI';
+            }
+        }
+    });
+
+    timetableManualTab.addEventListener('click', (e) => { e.preventDefault(); timetableAiSection.classList.add('hidden'); timetableManualSection.classList.remove('hidden'); timetableAiTab.classList.remove('active'); timetableManualTab.classList.add('active'); loadTimetable(); });
+    timetableAiTab.addEventListener('click', (e) => { e.preventDefault(); timetableManualSection.classList.add('hidden'); timetableAiSection.classList.remove('hidden'); timetableManualTab.classList.remove('active'); timetableAiTab.classList.add('active'); });
+    
+    // --- Academic Details ---
+    const academicDetailsForm = document.getElementById('academic-details-form');
+    const academicDetailsInputs = academicDetailsForm.querySelectorAll('input');
+    const editAcademicDetailsBtn = document.getElementById('edit-academic-details-btn');
+    const saveAcademicDetailsBtn = document.getElementById('save-academic-details-btn');
+    const subjectsList = document.getElementById('subjects-list');
+    const subjectsInput = document.getElementById('subjects-input');
+    const newSubjectSelect = document.getElementById('new-subject-select');
+    const newTestNameInput = document.getElementById('new-test-name');
+    const newSubjectGradeInput = document.getElementById('new-subject-grade');
+    const addGradeBtn = document.getElementById('add-grade-btn');
+    const gradesTab = document.getElementById('grades-tab');
+    const attendanceTab = document.getElementById('attendance-tab');
+    const gradesSection = document.getElementById('grades-section');
+    const attendanceSection = document.getElementById('attendance-section');
+    const attendanceSubjectSelect = document.getElementById('attendance-subject-select');
+    const attendanceDateInput = document.getElementById('attendance-date');
+    const addPresentBtn = document.getElementById('add-present-btn');
+    const addAbsentBtn = document.getElementById('add-absent-btn');
+    const attendanceList = document.getElementById('attendance-list');
+
+    async function fetchAcademicDetails() {
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`${backendUrl}/api/academics`, {
+                method: 'GET',
+                headers: { 'x-auth-token': token }
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                document.getElementById('college-name').value = data.collegeName || '';
+                document.getElementById('major-name').value = data.major || '';
+                document.getElementById('graduation-year').value = data.graduationYear || '';
+                
+                studentSubjects = data.subjects || [];
+                document.getElementById('subjects-input').value = studentSubjects.map(s => s.name).join(', ');
+                renderSubjects();
+
+            } else {
+                console.log('No existing academic details found for this user.');
+                renderSubjects();
+            }
+        } catch (error) {
+            console.error('Failed to fetch academic details:', error);
+        }
+    }
+
+    async function updateAcademicDetails(details) {
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`${backendUrl}/api/academics`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-auth-token': token
+                },
+                body: JSON.stringify(details)
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to save academic details');
+            }
+            return await response.json();
+        } catch (error) {
+            console.error('Error saving academic details:', error);
+            alert('Could not save details. Please try again.');
+        }
+    }
+
+    const renderSubjects = () => {
+        subjectsList.innerHTML = '';
+        if (studentSubjects.length === 0) {
+            subjectsList.innerHTML = '<p class="text-slate-400 text-center">No subjects added yet. Please add them above and save.</p>';
+        } else {
+            studentSubjects.forEach((subject, index) => {
+                const subjectItem = document.createElement('div');
+                subjectItem.className = 'flex flex-col p-3 bg-slate-800/50 rounded-lg';
+                let gradesHtml = '<ul class="space-y-2 mt-2">';
+                if(subject.grades && subject.grades.length > 0) {
+                    subject.grades.forEach((grade, gradeIndex) => {
+                        gradesHtml += `<li class="flex justify-between items-center text-sm text-slate-400"><span>${grade.testName || 'Test'}: <span class="text-white font-semibold">${grade.grade}</span></span></li>`;
+                    });
+                } else {
+                    gradesHtml += `<li class="text-center text-slate-400/50 text-sm">No grades entered yet.</li>`;
+                }
+                gradesHtml += '</ul>';
+
+                subjectItem.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <p class="text-white font-semibold">${subject.name}</p>
+                    </div>
+                    ${gradesHtml}
+                `;
+                subjectsList.appendChild(subjectItem);
+            });
+        }
+        updateDashboardData();
+        populateSubjectSelects();
+        renderAttendanceList();
+    };
+
+    const populateSubjectSelects = () => {
+        const subjects = studentSubjects.map(s => s.name);
+        [newSubjectSelect, attendanceSubjectSelect].forEach(selectEl => {
+            selectEl.innerHTML = '<option value="" disabled selected>Choose Subject</option>';
+            subjects.forEach(subject => {
+                const option = document.createElement('option');
+                option.value = subject;
+                option.textContent = subject;
+                selectEl.appendChild(option);
+            });
+        });
+    };
+
+    const renderAttendanceList = () => {
+        attendanceList.innerHTML = '';
+        studentSubjects.forEach(subject => {
+            const subjectAttendance = subject.dailyAttendance || [];
+            const subjectHeader = document.createElement('h5');
+            subjectHeader.className = 'text-lg font-semibold text-white mt-4 mb-2';
+            subjectHeader.textContent = `${subject.name} - ${subject.attendance || 0}%`;
+            attendanceList.appendChild(subjectHeader);
+
+            if (subjectAttendance.length > 0) {
+                subjectAttendance.forEach((record, recordIndex) => {
+                    const recordItem = document.createElement('div');
+                    recordItem.className = 'flex justify-between items-center p-3 bg-slate-800/50 rounded-lg';
+                    const statusText = record.status === 'present' ? 'Present' : 'Absent';
+                    const statusColor = record.status === 'present' ? 'text-green-400' : 'text-red-400';
+                    recordItem.innerHTML = `<p class="text-slate-300">${record.date}: <span class="font-semibold ${statusColor}">${statusText}</span></p>`;
+                    attendanceList.appendChild(recordItem);
+                });
+            } else {
+                const noRecords = document.createElement('p');
+                noRecords.className = 'text-slate-400/50 text-center text-sm';
+                noRecords.textContent = 'No attendance records yet.';
+                attendanceList.appendChild(noRecords);
+            }
+        });
+
+        if (studentSubjects.length === 0) {
+             attendanceList.innerHTML = '<p class="text-slate-400 text-center">No subjects found. Please add academic details first.</p>';
+        }
+    };
+
+    const setAcademicEditMode = (isEditing) => {
+        academicDetailsInputs.forEach(input => input.disabled = !isEditing);
+        if (isEditing) {
+            editAcademicDetailsBtn.classList.add('hidden');
+            saveAcademicDetailsBtn.classList.remove('hidden');
+        } else {
+            editAcademicDetailsBtn.classList.remove('hidden');
+            saveAcademicDetailsBtn.classList.add('hidden');
+        }
+    };
+
+    editAcademicDetailsBtn.addEventListener('click', () => setAcademicEditMode(true));
+
+    saveAcademicDetailsBtn.addEventListener('click', async () => {
+        const subjectsArray = document.getElementById('subjects-input').value.split(',').map(s => s.trim()).filter(s => s);
+        
+        const details = {
+            collegeName: document.getElementById('college-name').value,
+            major: document.getElementById('major-name').value,
+            graduationYear: document.getElementById('graduation-year').value,
+            subjects: subjectsArray.map(name => {
+                const existing = studentSubjects.find(s => s.name === name);
+                return existing || { name: name, grades: [], attendance: 0, dailyAttendance: [] };
+            })
+        };
+
+        const savedData = await updateAcademicDetails(details);
+        if (savedData) {
+            alert('Academic details saved successfully!');
+            setAcademicEditMode(false);
+            studentSubjects = savedData.subjects;
+            renderSubjects();
+        }
+    });
+
+    gradesTab.addEventListener('click', (e) => {
+        e.preventDefault();
+        document.querySelectorAll('.records-tab').forEach(tab => tab.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+        gradesSection.classList.remove('hidden');
+        attendanceSection.classList.add('hidden');
+    });
+
+    attendanceTab.addEventListener('click', (e) => {
+        e.preventDefault();
+        document.querySelectorAll('.records-tab').forEach(tab => tab.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+        gradesSection.classList.add('hidden');
+        attendanceSection.classList.remove('hidden');
+    });
+
+    async function addGradeToSubject(gradeData) {
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`${backendUrl}/api/academics/grade`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-auth-token': token
+                },
+                body: JSON.stringify(gradeData)
+            });
+            if (!response.ok) {
+                throw new Error('Failed to add grade');
+            }
+            return await response.json();
+        } catch (error) {
+            console.error('Error adding grade:', error);
+            alert('Could not add grade. Please try again.');
+        }
+    }
+
+    addGradeBtn.addEventListener('click', async () => {
+        const subjectName = newSubjectSelect.value;
+        const testName = newTestNameInput.value.trim();
+        const grade = newSubjectGradeInput.value.trim();
+
+        if (!subjectName || !testName || !grade) {
+            return alert('Please select a subject, enter a test name, and a grade.');
+        }
+
+        const gradeData = { subjectName, testName, grade: parseInt(grade) };
+        const updatedDetails = await addGradeToSubject(gradeData);
+
+        if (updatedDetails) {
+            studentSubjects = updatedDetails.subjects;
+            renderSubjects(); // Refresh the UI with new data
+            newTestNameInput.value = '';
+            newSubjectGradeInput.value = '';
+            newSubjectSelect.value = '';
+        }
+    });
+
+    async function addAttendanceRecord(attendanceData) {
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch(`${backendUrl}/api/academics/attendance`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-auth-token': token
+                },
+                body: JSON.stringify(attendanceData)
+            });
+            if (!response.ok) {
+                throw new Error('Failed to add attendance record');
+            }
+            return await response.json();
+        } catch (error) {
+            console.error('Error adding attendance:', error);
+            alert('Could not add attendance record. Please try again.');
+        }
+    }
+
+    const handleAddAttendance = async (status) => {
+        const subjectName = attendanceSubjectSelect.value;
+        const date = attendanceDateInput.value;
+
+        if (!subjectName || !date) {
+            return alert('Please select a subject and a date.');
+        }
+
+        const attendanceData = { subjectName, date, status };
+        const updatedDetails = await addAttendanceRecord(attendanceData);
+
+        if (updatedDetails) {
+            studentSubjects = updatedDetails.subjects;
+            renderSubjects(); // Refresh the UI
+            attendanceDateInput.value = '';
+            attendanceSubjectSelect.value = '';
+        }
+    };
+
+    addPresentBtn.addEventListener('click', () => handleAddAttendance('present'));
+    addAbsentBtn.addEventListener('click', () => handleAddAttendance('absent'));
+    
+    // --- Well-being ---
+    const submitWellbeingBtn = document.getElementById('submit-wellbeing-btn');
+    const wellbeingOutputContainer = document.getElementById('wellbeing-output-container');
+    const wellbeingOutput = document.getElementById('wellbeing-output');
+
+    submitWellbeingBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const wellbeingForm = document.getElementById('well-being-form');
+        const formData = new FormData(wellbeingForm);
+        const data = Object.fromEntries(formData.entries());
+        
+        wellbeingOutputContainer.classList.remove('hidden');
+        wellbeingOutput.innerHTML = '<p>AI is analyzing your responses...</p>';
+        submitWellbeingBtn.disabled = true;
+        submitWellbeingBtn.textContent = 'Submitting...';
+
+        const aiResult = await getAiResponse('wellbeing', data);
+
+        const rawHtml = marked.parse(aiResult);
+        wellbeingOutput.innerHTML = DOMPurify.sanitize(rawHtml);
+        
+        submitWellbeingBtn.disabled = false;
+        submitWellbeingBtn.textContent = 'Submit Check-in';
+    });
+
+    // --- Career Guidance ---
+    const generateCareerBtn = document.getElementById('generate-career-paths');
+    const careerOutputContainer = document.getElementById('career-output-container');
+    const careerOutput = document.getElementById('career-output');
+
+    generateCareerBtn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const careerForm = document.getElementById('career-form');
+        const formData = new FormData(careerForm);
+        const data = Object.fromEntries(formData.entries());
+
+        careerOutputContainer.classList.remove('hidden');
+        careerOutput.innerHTML = '<p class="text-slate-400">Analyzing your comprehensive profile...</p>';
+        generateCareerBtn.disabled = true;
+        generateCareerBtn.textContent = 'Analyzing...';
+        
+        const aiResult = await getAiResponse('career', data);
+
+        const rawHtml = marked.parse(aiResult);
+        careerOutput.innerHTML = DOMPurify.sanitize(rawHtml);
+        
+        generateCareerBtn.disabled = false;
+        generateCareerBtn.textContent = 'Generate My Career Paths';
+
+        userProfile.careerPathsExplored = (parseInt(userProfile.careerPathsExplored) + 1);
+        userProfile.recentActivity.unshift({ text: "Generated a new Career Guidance Report", date: "Just now" });
+        localStorage.setItem('studentProfile', JSON.stringify(userProfile));
+        updateDashboardData();
+    });
+
+    // --- Profile Settings ---
+    const profileForm = document.getElementById('profile-form');
+    const pfpUpload = document.getElementById('pfp-upload');
+    const profileSettingsAvatar = document.getElementById('profile-settings-avatar');
+    const saveProfileBtn = document.getElementById('save-profile-btn');
+    const editProfileBtn = document.getElementById('edit-profile-btn');
+    const pfpUploadLabel = document.getElementById('pfp-upload-label');
+    const profileFormInputs = profileForm.querySelectorAll('input:not([type=file])');
+
+    const setProfileEditMode = (isEditing) => {
+        profileFormInputs.forEach(input => {
+            if(input.type !== 'file') input.disabled = !isEditing;
+        });
+        pfpUpload.disabled = !isEditing;
+
+        if (isEditing) {
+            pfpUploadLabel.classList.remove('cursor-not-allowed', 'bg-slate-700/50', 'text-slate-400');
+            pfpUploadLabel.classList.add('cursor-pointer', 'bg-slate-700', 'hover:bg-slate-600');
+            editProfileBtn.classList.add('hidden');
+            saveProfileBtn.classList.remove('hidden');
+        } else {
+            pfpUploadLabel.classList.add('cursor-not-allowed', 'bg-slate-700/50', 'text-slate-400');
+            pfpUploadLabel.classList.remove('cursor-pointer', 'bg-slate-700', 'hover:bg-slate-600');
+            editProfileBtn.classList.remove('hidden');
+            saveProfileBtn.classList.add('hidden');
+        }
+    };
+    
+    editProfileBtn.addEventListener('click', () => setProfileEditMode(true));
+
+    saveProfileBtn.addEventListener('click', async () => {
+        const token = localStorage.getItem('token');
+        const formData = new FormData();
+
+        // Append all text-based form data
+        formData.append('fullName', document.getElementById('full-name').value);
+        formData.append('gradeLevel', document.getElementById('grade-level').value);
+        formData.append('age', document.getElementById('age-input').value);
+        formData.append('location', document.getElementById('location-input').value);
+        formData.append('education', document.getElementById('education-input').value);
+
+        // Append file if it exists
+        if (pfpUpload.files[0]) {
+            formData.append('avatar', pfpUpload.files[0]);
+        }
+        
+        try {
+            const response = await fetch(`${backendUrl}/api/profile`, {
+                method: 'POST',
+                headers: { 'x-auth-token': token },
+                body: formData
+            });
+
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.message || 'Failed to save profile');
+            }
+
+            const updatedProfile = await response.json();
+
+            localStorage.setItem('username', updatedProfile.fullName);
+            if (updatedProfile.avatarUrl) {
+                // We don't store the full URL, just the relative path.
+                // loadProfileData will construct the full URL.
+                localStorage.setItem('userAvatar', updatedProfile.avatarUrl);
+            }
+
+            await loadProfileData(); // Reload data from backend to ensure consistency
+            alert('Profile saved successfully!');
+            setProfileEditMode(false);
+
+        } catch (error) {
+            console.error('Error saving profile:', error);
+            alert(`Could not save profile: ${error.message}`);
+        }
+    });
+
+    const loadProfileData = async () => {
+        const token = localStorage.getItem('token');
+        const defaultUsername = localStorage.getItem('username') || 'Student';
+        
+        // Function to update UI with profile data
+        const updateUI = (profile) => {
+            const username = profile.fullName || defaultUsername;
+            document.getElementById('full-name').value = username;
+            document.getElementById('grade-level').value = profile.gradeLevel || '';
+            document.getElementById('age-input').value = profile.age || '';
+            document.getElementById('location-input').value = profile.location || '';
+            document.getElementById('education-input').value = profile.education || '';
+            
+            const userInitials = username.split(' ').map(n => n[0]).join('').toUpperCase();
+            
+            // If avatarUrl exists, prepend the backend URL to it.
+            let fullAvatarUrl;
+            if (profile.avatarUrl && profile.avatarUrl.startsWith('/uploads')) {
+                fullAvatarUrl = `${backendUrl}${profile.avatarUrl}`;
+            } else {
+                fullAvatarUrl = `https://placehold.co/100x100/A78BFA/FFFFFF?text=${userInitials}`;
+            }
+            
+            headerWelcomeText.textContent = `Welcome, ${username.split(' ')[0]}!`;
+            headerAvatar.src = fullAvatarUrl;
+            profileSettingsAvatar.src = fullAvatarUrl;
+        };
+
+        try {
+            const response = await fetch(`${backendUrl}/api/profile`, {
+                method: 'GET',
+                headers: { 'x-auth-token': token }
+            });
+
+            if (response.ok) {
+                const profile = await response.json();
+                updateUI(profile);
+            } else {
+                console.log('No profile found on server.');
+                updateUI({}); // Update UI with empty profile to use defaults
+            }
+        } catch (error) {
+            console.error('Failed to fetch profile from server:', error);
+            alert('Could not connect to the server to fetch profile.');
+            updateUI({}); // Update UI with empty profile to use defaults
+        }
+    };
+    
+    pfpUpload.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const imageDataUrl = e.target.result;
+                // Just update the preview. The actual save happens on button click.
+                profileSettingsAvatar.src = imageDataUrl;
+            }
+            reader.readAsDataURL(file);
+        }
+    });
+
+</script>
+
+</body>
+</html>
